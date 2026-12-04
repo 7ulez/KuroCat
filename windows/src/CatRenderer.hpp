@@ -31,6 +31,8 @@ enum class CatHitZone {
 
 // The six built-in coats expressed as SkinSpecs, using the exact 8-bit colours the GDI+ renderer always
 // used, so built-ins render exactly as before. (skins/*.kurocat are the portable templates of these coats.)
+#include "Clawd.hpp"
+
 inline const SkinSpec& builtInSkin(CatCoatTheme coat) {
     static const std::vector<SkinSpec> skins = [] {
         auto c8 = [](int r, int g, int b, int a = 255) { return SkinColor::rgba(r / 255.0, g / 255.0, b / 255.0, a / 255.0); };
@@ -401,6 +403,20 @@ public:
         draw(g, physics, settings, skin, KeyboardSkinSpec::builtInTheme((int)settings.keyboardTheme));
     }
 
+    // Fork: Stelle des Mauls (sitzende Pose) in Canvas-Koordinaten, folgt Kopfdrehung, Neigung und Atmung.
+    static Pt mouthCanvasPoint(const CatPhysics& physics, const SkinSpec& skin) {
+        if (clawd::g_active) return clawd::mouth(physics);
+        const float breath = std::sin(physics.time * 2.1f) * 1.6f;
+        const float cx = CatPhysics::SeatAnchor.x + physics.bodyShiftX.value + physics.bodyTilt.value * 36.0f
+                         + physics.headYaw.value * kurorig::HeadShiftPerYaw;
+        const float cy = 126.0f + buildOf(skin).headLift + physics.headOffsetY.value + physics.headPitch.value * 4.8f + breath * 1.1f;
+        const Pt nose = projectHead3D(0.0f, 8.2f, 29.0f, physics.headYaw.value * kurorig::YawPerUnit,
+                                      physics.headPitch.value * kurorig::PitchPerUnit);
+        const float tilt = physics.headTilt.value, s = skin.shape.headScale;
+        const float x = nose.x * s, y = (nose.y + 6.0f) * s;
+        return { cx + x * std::cos(tilt) - y * std::sin(tilt), cy + x * std::sin(tilt) + y * std::cos(tilt) };
+    }
+
     // True while draw() re-enters itself to paint the seated pose underneath a fading scruff-lift pose.
     static bool& seatedOnlyPass() { static bool v = false; return v; }
 
@@ -453,6 +469,21 @@ public:
         float scruff = std::clamp(physics.scruffDrag.value, 0.0f, 1.0f);
         float lie = std::clamp(physics.lieIntensity.value, 0.0f, 1.0f);
         float dizzy = std::clamp(physics.dizzyIntensity.value, 0.0f, 1.0f);
+
+        // Fork: Claude-Krabbe mit denselben Requisiten wie die Katze
+        clawd::g_active = settings.clawd;
+        if (settings.clawd) {
+            if (physics.isTabletActive) drawTablet(g, physics, settings.keyboardTheme, settings.eyeTheme);
+            else drawMouse(g, physics, kbSkin);
+            drawKeyboard(g, physics, kbSkin, settings.eyeTheme, settings.showKeyLegends, settings.showsKeyboardMarquee(), settings.flipHorizontal);
+            clawd::draw(g, physics, settings.whiteOutline);
+            if (!physics.floatingKeycaps.empty()) drawFloatingKeycaps(g, physics, settings.flipHorizontal);
+            drawSparkles(g, physics, settings.eyeTheme, settings.flipHorizontal);
+            if (peekHang) g.Restore(peekState);
+            g.Restore(flipState);
+            if (settings.isEditMode) drawEditOverlay(g, settings.scale, settings.rotationDeg, settings.flipHorizontal);
+            return;
+        }
 
         if (skin.renderStyle == SkinRenderStyle::Beagle) {
             drawBeagleScene(g, physics, skin, kbSkin, settings);

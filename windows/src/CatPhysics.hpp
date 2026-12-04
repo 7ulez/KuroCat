@@ -79,7 +79,8 @@ struct CatSettings {
     bool whiteOutline = true;
     bool enableAnger = true;
     bool enableDragAnimation = true;
-    int language = UI_LANG_ZH; // persisted as "Language"; "LanguageEnglish" kept for older builds
+    bool clawd = false; // Fork: Claude-Krabbe statt Katze
+    int language = UI_LANG_EN; // UI_LANG_EN = Deutsch in this fork; persisted as "Language"; "LanguageEnglish" kept for older builds
     bool isEditMode = false; // runtime-only interactive resize & rotate box
     bool petInteraction = true;
     bool alwaysHunt = false;
@@ -156,11 +157,12 @@ struct CatSettings {
             rotationDeg = std::clamp((float)rotTenths / 10.0f, -180.0f, 180.0f);
         }
         whiteOutline     = readDword(L"WhiteOutline", 1) != 0;
+        clawd            = readDword(L"ClawdSkin", 0) != 0;
         enableAnger      = readDword(L"EnableAnger", 1) != 0;
         enableDragAnimation = readDword(L"EnableDragAnimation", 1) != 0;
         {
             DWORD lang = readDword(L"Language", 0xFFFFFFFFu);
-            language = (lang <= (DWORD)UI_LANG_RU) ? (int)lang : (readDword(L"LanguageEnglish", 0) != 0 ? UI_LANG_EN : UI_LANG_ZH);
+            language = (lang <= (DWORD)UI_LANG_RU) ? (int)lang : (UI_LANG_EN);
             kuro_i18n::currentLanguage() = language;
         }
         petInteraction   = readDword(L"PetInteraction", 1) != 0;
@@ -256,6 +258,7 @@ struct CatSettings {
         writeDword(L"FlipHorizontal", flipHorizontal ? 1 : 0);
         writeDword(L"RotationTenths", (DWORD)(int)std::lround(std::clamp(rotationDeg, -180.0f, 180.0f) * 10.0f));
         writeDword(L"WhiteOutline", whiteOutline ? 1 : 0);
+        writeDword(L"ClawdSkin", clawd ? 1 : 0);
         writeDword(L"EnableAnger", enableAnger ? 1 : 0);
         writeDword(L"EnableDragAnimation", enableDragAnimation ? 1 : 0);
         writeDword(L"Language", (DWORD)kuro_i18n::clampLanguage(language));
@@ -711,9 +714,9 @@ public:
             pupilScale.target = 1.12f;
             earTwitch.velocity -= 2.2f;
             if (settings.showMouseBadges) {
-                std::wstring lbl = (button == 0) ? pickLang(settings.language, L"\u5DE6\u952E", L"LMB", L"ЛКМ")
-                                 : (button == 1) ? pickLang(settings.language, L"\u53F3\u952E", L"RMB", L"ПКМ")
-                                                 : pickLang(settings.language, L"\u4E2D\u952E", L"MMB", L"СКМ");
+                std::wstring lbl = (button == 0) ? pickLang(settings.language, L"\u5DE6\u952E", L"LMT", L"ЛКМ")
+                                 : (button == 1) ? pickLang(settings.language, L"\u53F3\u952E", L"RMT", L"ПКМ")
+                                                 : pickLang(settings.language, L"\u4E2D\u952E", L"MMT", L"СКМ");
                 Pt pt = { MouseBaseCenter.x + mouseOffset.point().x, MouseBaseCenter.y + mouseOffset.point().y - 6.0f };
                 spawnFloatingKeycap(lbl, pt, now);
             }
